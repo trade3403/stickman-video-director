@@ -1,0 +1,31 @@
+name: B9 CPU smoke
+on:
+  push:
+    branches: [ci/b9-smoke]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install local tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng python3-pil time
+      - name: Render new whiteboard lesson
+        run: |
+          mkdir -p output
+          /usr/bin/time -v -o output/resources.txt /usr/bin/python3 ci/b9_smoke.py
+          /usr/bin/python3 skills/directing-stickman-videos/scripts/b9_check_stroke_schedule.py output/strokes.json --report output/stroke-schedule-review.json
+          ffprobe -v error -show_streams -show_format -of json output/lesson.mp4 > output/media.json
+          ffmpeg -v error -xerror -i output/lesson.mp4 -f null -
+          cat output/resources.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b9-cpu-smoke
+          path: output/
+          retention-days: 3
